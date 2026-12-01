@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CCD Camera - Immersive AI Chat & Novel (Linked Chapter 1)</title>
+<style>
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        background-color: #f0f0f0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        overflow: hidden; 
+        font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+
+    .camera-wrapper {
+        width: min(90vw, 65vh, 500px); 
+        aspect-ratio: 260 / 360; 
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .ccd-camera {
+        width: 260px;
+        height: 360px;
+        background: linear-gradient(135deg, #e8e9eb 0%, #cfd1d5 40%, #d8d9dd 60%, #b8b9bd 100%);
+        border-radius: 30px;
+        position: absolute;
+        transform: scale(calc(min(90vw, 65vh, 500px) / 260px));
+        transform-origin: center center;
+        box-shadow: 
+            inset 2px 2px 5px rgba(255, 255, 255, 0.8),
+            inset -2px -2px 5px rgba(0, 0, 0, 0.15),
+            5px 10px 20px rgba(0, 0, 0, 0.15);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding-top: 15px;
+        border: 1px solid #a0a0a0;
+    }
+
+    .ccd-camera::before {
+        content: '';
+        position: absolute;
+        top: 40px;
+        left: -3px;
+        width: 5px;
+        height: 200px;
+        background: linear-gradient(to right, #b0b0b0, #e0e0e0);
+        border-radius: 5px 0 0 5px;
+        border-left: 1px solid #999;
+        z-index: -1;
+    }
+
+    .screen-frame {
+        width: 210px;
+        height: 230px;
+        background: #e0e0e0;
+        border-radius: 20px;
+        border: 1px solid #b0b0b0;
+        box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+    }
+
+    .screen {
+        width: 100%;
+        height: 100%;
+        background-color: var(--bg-color);
+        border-radius: 4px;
+        border: 1px solid #333;
+        box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+        transition: background-color 0.3s;
+    }
+
+    .theme-retro {
+        --bg-color: #1a1a1a;
+        --header-bg: linear-gradient(to bottom, #444, #333);
+        --header-text: #ddd;
+        --msg-in-bg: #e0e0e0;
+        --msg-in-text: #333;
+        --msg-out-bg: #e5c07b;
+        --msg-out-text: #222;
+        --input-bg: #222;
+        --input-field-bg: #111;
+        --input-field-text: #ddd;
+        --input-field-border: #444;
+        --panel-bg: rgba(20, 20, 20, 0.95);
+        --panel-text: #ddd;
+        --panel-border: #444;
+        --panel-input-bg: #111;
+        --panel-input-text: #fff;
+        --panel-btn-bg: #555;
+        --font-family: monospace;
+        --screen-bg-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px);
+        --screen-bg-size: 100% 3px;
+        --msg-radius: 6px;
+        --msg-tail: none;
+    }
+
+    .theme-imessage {
+        --bg-color: #ffffff;
+        --header-bg: rgba(248, 248, 248, 0.95);
+        --header-text: #333;
+        --msg-in-bg: #e9e9eb;
+        --msg-in-text: #000;
+        --msg-out-bg: #007aff;
+        --msg-out-text: #ffffff;
+        --input-bg: #f8f8f8;
+        --input-field-bg: #ffffff;
+        --input-field-text: #000;
+        --input-field-border: #d1d1d6;
+        --panel-bg: rgba(255, 255, 255, 0.95);
+        --panel-text: #333;
+        --panel-border: #ccc;
+        --panel-input-bg: #fff;
+        --panel-input-text: #333;
+        --panel-btn-bg: #007aff;
+        --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --screen-bg-image: none;
+        --screen-bg-size: auto;
+        --msg-radius: 16px;
+        --msg-tail: block;
+    }
+
+    .chat-header {
+        height: 24px;
+        background: var(--header-bg);
+        border-bottom: 1px solid rgba(0,0,0,0.1);
+        display: flex;
+        align-items: center;
+        padding: 0 8px;
+        justify-content: space-between;
+        color: var(--header-text);
+        font-size: 9px;
+        font-family: var(--font-family);
+        font-weight: 600;
+        z-index: 2;
+        transition: background 0.3s;
+    }
+    
+    .chat-header .status-dot {
+        width: 5px;
+        height: 5px;
+        background: #6ee76e;
+        border-radius: 50%;
+        transition: background 0.3s;
+    }
+
+    /* 通用消息列表区 */
+    .chat-list {
+        flex: 1;
+        padding: 8px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        scrollbar-width: none; 
+        -ms-overflow-style: none;
+        background-image: var(--screen-bg-image);
+        background-size: var(--screen-bg-size);
+    }
+    .chat-list::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* 线上模式气泡样式 */
+    .message {
+        max-width: 80%;
+        padding: 6px 10px;
+        border-radius: var(--msg-radius);
+        font-size: 10px;
+        line-height: 1.3;
+        font-family: var(--font-family);
+        position: relative;
+        word-wrap: break-word;
+        animation: fadeIn 0.3s ease-out;
+        transition: all 0.3s;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(5px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-in {
+        align-self: flex-start;
+        background: var(--msg-in-bg);
+        color: var(--msg-in-text);
+        border: 1px solid rgba(0,0,0,0.05);
+        border-bottom-left-radius: 4px; 
+    }
+
+    .msg-out {
+        align-self: flex-end;
+        background: var(--msg-out-bg);
+        color: var(--msg-out-text);
+        border: 1px solid rgba(0,0,0,0.05);
+        border-bottom-right-radius: 4px; 
+    }
+    
+    .msg-in::before {
+        content: '';
+        display: var(--msg-tail);
+        position: absolute;
+        left: -6px;
+        bottom: 0;
+        width: 10px;
+        height: 15px;
+        background: var(--msg-in-bg);
+        border-bottom-right-radius: 10px;
+        z-index: -1;
+    }
+
+    .msg-out::after {
+        content: '';
+        display: var(--msg-tail);
+        position: absolute;
+        right: -6px;
+        bottom: 0;
+        width: 10px;
+        height: 15px;
+        background: var(--msg-out-bg);
+        border-bottom-left-radius: 10px;
+        z-index: -1;
+    }
+
+    /* ================= 小说/线下模式专属样式 ================= */
+    .chat-list.novel-mode {
+        gap: 12px;
+        padding: 12px 10px;
+        display: block; 
+    }
+
+    .novel-para {
+        font-size: 10px;
+        line-height: 1.6;
+        color: var(--msg-in-text);
+        text-indent: 2em;
+        cursor: pointer;
+        user-select: none;
+        animation: fadeIn 0.3s ease-out;
+        transition: background 0.2s;
+        border-radius: 2px;
+        margin-bottom: 8px;
+    }
+
+    .novel-para:hover {
+        background: rgba(128, 128, 128, 0.1);
+    }
+
+    .novel-para.dialogue {
+        color: var(--panel-btn-bg);
+        font-weight: bold;
+    }
+
+    .novel-para.user-action {
+        color: #888;
+        font-style: italic;
+    }
+
+    /* 小说窗口顶部选择器 */
+    .novel-story-selector {
+        background: transparent;
+        border: none;
+        color: var(--header-text);
+        font-size: 9px;
+        font-family: var(--font-family);
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+        max-width: 70px;
+        text-overflow: ellipsis;
+    }
+    
+    .add-story-btn {
+        background: var(--panel-btn-bg);
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        font-size: 10px;
+        padding: 1px 4px;
+        cursor: pointer;
+        margin-left: 4px;
+    }
+
+    /* 底部输入区 */
+    .chat-input-area {
+        height: 28px;
+        background: var(--input-bg);
+        border-top: 1px solid rgba(0,0,0,0.1);
+        display: flex;
+        align-items: center;
+        padding: 0 6px;
+        gap: 4px;
+        transition: background 0.3s;
+        width: 100%; 
+        flex-shrink: 0;
+    }
+
+    .mode-toggle-btn {
+        height: 18px;
+        padding: 0 4px;
+        background: var(--input-field-bg);
+        border: 1px solid var(--input-field-border);
+        border-radius: 4px;
+        color: var(--input-field-text);
+        font-size: 8px;
+        font-family: var(--font-family);
+        font-weight: bold;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .role-selector {
+        height: 18px;
+        max-width: 50px;
+        background: var(--input-field-bg);
+        border: 1px solid var(--input-field-border);
+        border-radius: 4px;
+        color: var(--input-field-text);
+        font-size: 8px;
+        font-family: var(--font-family);
+        outline: none;
+        cursor: pointer;
+        padding: 0 2px;
+        appearance: none;
+        -webkit-appearance: none;
+        text-overflow: ellipsis;
+        flex-shrink: 0; 
+    }
+
+    .chat-input-area input[type="text"] {
+        flex: 1;
+        height: 18px;
+        background: var(--input-field-bg);
+        border: 1px solid var(--input-field-border);
+        border-radius: 10px;
+        color: var(--input-field-text);
+        font-size: 10px;
+        padding: 0 8px;
+        outline: none;
+        font-family: var(--font-family);
+        transition: all 0.3s;
+        min-width: 0; 
+    }
+
+    /* ================= 设置面板 ================= */
+    .settings-panel {
+        position: absolute;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: var(--panel-bg);
+        z-index: 10;
+        display: none; 
+        flex-direction: column;
+        color: var(--panel-text);
+        font-family: var(--font-family);
+    }
+
+    .settings-panel.active {
+        display: flex;
+    }
+
+    .settings-tabs {
+        display: flex;
+        height: 24px;
+        border-bottom: 1px solid var(--panel-border);
+        background: rgba(0,0,0,0.1);
+    }
+
+    .tab-btn {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 9px;
+        font-weight: 600;
+        color: var(--panel-text);
+        opacity: 0.6;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+        opacity: 1;
+        border-bottom: 2px solid var(--panel-btn-bg);
+    }
+
+    .tab-content {
+        display: none;
+        flex-direction: column;
+        padding: 8px;
+        flex: 1;
+        overflow-y: auto;
+        scrollbar-width: none;
+    }
+    .tab-content::-webkit-scrollbar { display: none; }
+    
+    .tab-content.active {
+        display: flex;
+    }
+
+    .input-group {
+        margin-bottom: 6px;
+    }
+
+    .input-group label {
+        display: block;
+        font-size: 8px;
+        margin-bottom: 2px;
+        opacity: 0.8;
+    }
+
+    .input-group input, .input-group select, .input-group textarea {
+        width: 100%;
+        background: var(--panel-input-bg);
+        border: 1px solid var(--panel-border);
+        color: var(--panel-input-text);
+        padding: 4px;
+        font-size: 9px;
+        outline: none;
+        font-family: var(--font-family);
+        border-radius: 4px;
+    }
+
+    .input-group textarea {
+        resize: none;
+        height: 40px;
+    }
+
+    .input-group select {
+        appearance: none; 
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>");
+        background-repeat: no-repeat;
+        background-position: right 4px center;
+        padding-right: 15px;
+    }
+
+    .switch-group {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+        margin-top: 4px;
+    }
+    
+    .switch-group label {
+        font-size: 9px;
+        opacity: 0.9;
+    }
+
+    .switch {
+        position: relative;
+        display: inline-block;
+        width: 30px;
+        height: 16px;
+    }
+
+    .switch input { 
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background-color: #555;
+        transition: .4s;
+        border-radius: 16px;
+    }
+
+    .slider:before {
+        position: absolute;
+        content: "";
+        height: 12px;
+        width: 12px;
+        left: 2px;
+        bottom: 2px;
+        background-color: white;
+        transition: .4s;
+        border-radius: 50%;
+    }
+
+    input:checked + .slider {
+        background-color: var(--panel-btn-bg);
+    }
+
+    input:checked + .slider:before {
+        transform: translateX(14px);
+    }
+
+    .fetch-btn {
+        background: var(--panel-btn-bg);
+        opacity: 0.8;
+        border: none;
+        color: #fff;
+        padding: 4px;
+        font-size: 8px;
+        cursor: pointer;
+        text-align: center;
+        border-radius: 4px;
+        margin-top: 4px;
+        font-weight: 600;
+    }
+
+    .fetch-btn:active {
+        opacity: 1;
+    }
+
+    .role-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 8px;
+    }
+    
+    .role-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(0,0,0,0.05);
+        border: 1px solid var(--panel-border);
+        padding: 4px 6px;
+        border-radius: 4px;
+        font-size: 9px;
+    }
+    
+    .role-item .role-name {
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    
+    .role-item .role-actions span {
+        cursor: pointer;
+        margin-left: 6px;
+        color: var(--panel-btn-bg);
+        font-weight: bold;
+    }
+    .role-item .role-actions span:hover {
+        opacity: 0.7;
+    }
+
+    .add-role-btn {
+        background: var(--panel-btn-bg);
+        border: none;
+        color: #fff;
+        padding: 4px;
+        font-size: 8px;
+        cursor: pointer;
+        text-align: center;
+        border-radius: 4px;
+        font-weight: 600;
+        margin-bottom: 6px;
+    }
+
+    .role-form {
+        display: none;
+        flex-direction: column;
+        background: rgba(0,0,0,0.05);
+        padding: 6px;
+        border-radius: 4px;
+        border: 1px solid var(--panel-border);
+    }
+    .role-form.active {
+        display: flex;
+    }
+
+    .save-btn {
+        margin: 8px;
+        background: var(--panel-btn-bg);
+        border: none;
+        color: #fff;
+        padding: 6px;
+        font-size: 10px;
+        cursor: pointer;
+        text-align: center;
+        border-radius: 4px;
+        font-weight: 600;
+    }
+
+    .save-btn:active {
+        opacity: 0.8;
+    }
+
+    /* ================= 物理按键 ================= */
+    .hinge-right {
+        position: absolute;
+        right: -8px;
+        top: 20px;
+        width: 12px;
+        height: 180px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .hinge-right div {
+        width: 100%;
+        height: 70px;
+        background: linear-gradient(to right, #c0c0c0, #e8e8e8);
+        border-radius: 0 5px 5px 0;
+        border: 1px solid #999;
+        border-left: none;
+        box-shadow: 2px 2px 3px rgba(0,0,0,0.1);
+    }
+
+    .hinge-left {
+        position: absolute;
+        left: -6px;
+        top: 80px;
+        width: 8px;
+        height: 100px;
+        background: linear-gradient(to left, #c0c0c0, #e8e8e8);
+        border-radius: 5px 0 0 5px;
+        border: 1px solid #999;
+        border-right: none;
+        box-shadow: -2px 2px 3px rgba(0,0,0,0.1);
+    }
+
+    .controls-area {
+        width: 100%;
+        height: 100px;
+        display: flex;
+        justify-content: space-around;
+        align-items: center;
+        padding: 0 15px;
+        margin-top: 5px;
+    }
+
+    .d-pad {
+        width: 65px;
+        height: 65px;
+        background: linear-gradient(135deg, #d0d0d0, #f0f0f0);
+        border-radius: 50%;
+        border: 1px solid #b0b0b0;
+        box-shadow: inset 1px 1px 2px #fff, inset -1px -1px 3px rgba(0,0,0,0.1), 1px 2px 3px rgba(0,0,0,0.1);
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .d-pad-center {
+        width: 28px;
+        height: 28px;
+        background: linear-gradient(135deg, #e0e0e0, #c0c0c0);
+        border-radius: 50%;
+        border: 1px solid #a0a0a0;
+        box-shadow: inset 1px 1px 2px #fff, 0 1px 2px rgba(0,0,0,0.2);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 14px;
+        color: #888;
+        font-weight: bold;
+        font-family: 'Times New Roman', serif;
+        cursor: pointer;
+        user-select: none;
+    }
+    .d-pad-center:active {
+        box-shadow: inset 1px 1px 4px rgba(0,0,0,0.3);
+        background: #b0b0b0;
+    }
+
+    .d-pad-icon {
+        position: absolute;
+        font-size: 8px;
+        color: #777;
+        font-weight: bold;
+    }
+    .icon-up { top: 5px; }
+    .icon-down { bottom: 5px; }
+    .icon-left { left: 6px; transform: rotate(90deg); }
+    .icon-right { right: 6px; transform: rotate(-90deg); }
+
+    .right-buttons {
+        display: flex;
+        gap: 12px;
+    }
+
+    .pill-btn {
+        width: 26px;
+        height: 50px;
+        background: linear-gradient(to right, #d0d0d0, #f5f5f5);
+        border-radius: 15px;
+        border: 1px solid #b0b0b0;
+        box-shadow: inset 1px 1px 2px #fff, inset -1px -1px 2px rgba(0,0,0,0.1), 1px 2px 3px rgba(0,0,0,0.1);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 5px;
+        position: relative;
+        cursor: pointer;
+        user-select: none;
+    }
+    
+    .pill-btn:active {
+        box-shadow: inset 1px 1px 4px rgba(0,0,0,0.3);
+        background: #d0d0d0;
+    }
+
+    .pill-btn::after {
+        content: '';
+        position: absolute;
+        width: 100%;
+        height: 1px;
+        background: #b0b0b0;
+        box-shadow: 0 1px 0 #fff;
+    }
+
+    .pill-btn span {
+        font-size: 10px;
+        color: #777;
+        z-index: 1;
+        font-weight: bold;
+    }
+
+    .mic-hole {
+        position: absolute;
+        bottom: 45px;
+        right: 25px;
+        width: 3px;
+        height: 3px;
+        background: #333;
+        border-radius: 50%;
+        box-shadow: inset 0 1px 1px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.5);
+    }
+    
+    .sensor-dot {
+        position: absolute;
+        bottom: 45px;
+        left: 25px;
+        width: 4px;
+        height: 4px;
+        background: #444;
+        border-radius: 50%;
+        box-shadow: 0 1px 0 rgba(255,255,255,0.5);
+    }
+</style>
+</head>
+<body>
+
+    <div class="camera-wrapper">
+        <div class="ccd-camera">
+            <div class="hinge-left"></div>
+
+            <div class="screen-frame">
+                
+                <div class="screen theme-retro" id="main-screen">
+                    
+                    <div class="chat-header">
+                        <div style="display:flex; align-items:center;">
+                            <span id="status-text">AI_READY</span>
+                            <div id="novel-header-controls" style="display:none; margin-left: 6px;">
+                                <!-- 增加 title 提示双击修改 -->
+                                <select id="story-selector" class="novel-story-selector" title="双击下拉菜单中的选项可修改章节名"></select>
+                                <button id="add-story-btn" class="add-story-btn" title="新建故事">+</button>
+                            </div>
+                        </div>
+                        <div class="status-dot" id="status-dot"></div>
+                    </div>
+                    
+                    <div class="chat-list" id="chat-list"></div>
+
+                    <div class="chat-input-area">
+                        <div class="mode-toggle-btn" id="btn-mode-toggle" title="切换线上/线下模式">CHAT</div>
+                        <select class="role-selector" id="current-role-selector" title="选择当前角色">
+                            <option value="">无角色</option>
+                        </select>
+                        <input type="text" id="chat-input" placeholder="输入消息..." autocomplete="off">
+                    </div>
+
+                    <div class="settings-panel" id="settings-panel">
+                        <div class="settings-tabs">
+                            <div class="tab-btn active" data-target="tab-api">API</div>
+                            <div class="tab-btn" data-target="tab-features">功能</div>
+                            <div class="tab-btn" data-target="tab-roles">角色</div>
+                        </div>
+
+                        <div class="tab-content active" id="tab-api">
+                            <div class="input-group">
+                                <label>OpenAI URL</label>
+                                <input type="text" id="api-url" placeholder="https://api.openai.com/v1">
+                            </div>
+                            <div class="input-group">
+                                <label>API Key</label>
+                                <input type="password" id="api-key" placeholder="sk-...">
+                            </div>
+                            <div class="input-group">
+                                <label>模型选择</label>
+                                <select id="api-model">
+                                    <option value="">-- 请先拉取模型 --</option>
+                                </select>
+                                <div class="fetch-btn" id="fetch-models">拉取模型列表</div>
+                            </div>
+                        </div>
+
+                        <div class="tab-content" id="tab-features">
+                            <div class="input-group">
+                                <label>界面风格</label>
+                                <select id="theme-select">
+                                    <option value="theme-retro">复古终端 (Retro)</option>
+                                    <option value="theme-imessage">苹果 iMessage</option>
+                                </select>
+                            </div>
+                            <div class="switch-group">
+                                <label>分句模式 (仅线上生效)</label>
+                                <label class="switch">
+                                    <input type="checkbox" id="split-mode-toggle">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="switch-group">
+                                <label>真实时间感知 (Time Awareness)</label>
+                                <label class="switch">
+                                    <input type="checkbox" id="time-awareness-toggle">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="tab-content" id="tab-roles">
+                            <div class="role-list" id="role-list"></div>
+                            <div class="add-role-btn" id="add-role-btn">+ 新建角色</div>
+                            
+                            <div class="role-form" id="role-form">
+                                <div class="input-group">
+                                    <label>角色名称</label>
+                                    <input type="text" id="role-name-input" placeholder="例如：傲娇助手">
+                                </div>
+                                <div class="input-group">
+                                    <label>角色设定 (AI 的人设)</label>
+                                    <textarea id="role-prompt-input" placeholder="例如：你是一个说话带刺但内心善良的猫娘..."></textarea>
+                                </div>
+                                <div class="input-group">
+                                    <label>我的人设 (User Persona)</label>
+                                    <textarea id="role-user-persona-input" placeholder="例如：我是你的主人，一个经常加班的程序员。"></textarea>
+                                </div>
+                                <div class="input-group">
+                                    <label>世界观 (World Info)</label>
+                                    <textarea id="role-world-info-input" placeholder="例如：现在是赛博朋克 2077 年，我们在夜之城生活..."></textarea>
+                                </div>
+                                <div class="fetch-btn" id="save-role-btn">保存角色</div>
+                            </div>
+                        </div>
+
+                        <div class="save-btn" id="save-settings">保存并关闭</div>
+                    </div>
+                </div>
+
+                <div class="hinge-right">
+                    <div></div>
+                    <div></div>
+                </div>
+            </div>
+
+            <div class="controls-area">
+                <div class="d-pad">
+                    <div class="d-pad-icon icon-up">︿</div>
+                    <div class="d-pad-icon icon-down">﹀</div>
+                    <div class="d-pad-icon icon-left">﹀</div> 
+                    <div class="d-pad-icon icon-right">﹀</div> 
+                    <div class="d-pad-center" id="btn-send" title="发送消息">M</div>
+                </div>
+
+                <div class="right-buttons">
+                    <div class="pill-btn" id="btn-clear" title="清空当前记录">
+                        <span>▷</span>
+                    </div>
+                    <div class="pill-btn" id="btn-settings" title="设置">
+                        <span>W</span>
+                        <span>T</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sensor-dot"></div>
+            <div class="mic-hole"></div>
+        </div>
+    </div>
+
+    <script>
+        // ================= DOM 元素 =================
+        const mainScreen = document.getElementById('main-screen');
+        const chatList = document.getElementById('chat-list');
+        const chatInput = document.getElementById('chat-input');
+        const btnSend = document.getElementById('btn-send');
+        const btnClear = document.getElementById('btn-clear');
+        const btnSettings = document.getElementById('btn-settings');
+        const settingsPanel = document.getElementById('settings-panel');
+        const saveSettingsBtn = document.getElementById('save-settings');
+        const statusText = document.getElementById('status-text');
+        const statusDot = document.getElementById('status-dot');
+        const fetchModelsBtn = document.getElementById('fetch-models');
+        const modelSelect = document.getElementById('api-model');
+        const themeSelect = document.getElementById('theme-select');
+        const splitModeToggle = document.getElementById('split-mode-toggle');
+        const timeAwarenessToggle = document.getElementById('time-awareness-toggle');
+        
+        const roleSelector = document.getElementById('current-role-selector');
+        const roleListContainer = document.getElementById('role-list');
+        const addRoleBtn = document.getElementById('add-role-btn');
+        const roleForm = document.getElementById('role-form');
+        
+        const roleNameInput = document.getElementById('role-name-input');
+        const rolePromptInput = document.getElementById('role-prompt-input');
+        const roleUserPersonaInput = document.getElementById('role-user-persona-input');
+        const roleWorldInfoInput = document.getElementById('role-world-info-input');
+        const saveRoleBtn = document.getElementById('save-role-btn');
+
+        const btnModeToggle = document.getElementById('btn-mode-toggle');
+        const novelHeaderControls = document.getElementById('novel-header-controls');
+        const storySelector = document.getElementById('story-selector');
+        const addStoryBtn = document.getElementById('add-story-btn');
+
+        // ================= 状态与数据 =================
+        let apiUrl = localStorage.getItem('ccd_api_url') || '';
+        let apiKey = localStorage.getItem('ccd_api_key') || '';
+        let apiModel = localStorage.getItem('ccd_api_model') || '';
+        let currentTheme = localStorage.getItem('ccd_theme') || 'theme-retro';
+        let splitMode = localStorage.getItem('ccd_split_mode') === 'true';
+        let timeAwareness = localStorage.getItem('ccd_time_awareness') === 'true';
+        
+        let roles = JSON.parse(localStorage.getItem('ccd_roles')) || [];
+        let currentRoleId = localStorage.getItem('ccd_current_role_id') || '';
+        let editingRoleId = null;
+
+        let isNovelMode = false;
+        let currentStoryId = null;
+
+        let chatHistories = JSON.parse(localStorage.getItem('ccd_chat_histories')) || {};
+        let novelStories = JSON.parse(localStorage.getItem('ccd_novel_stories')) || {};
+        let novelHistories = JSON.parse(localStorage.getItem('ccd_novel_histories')) || {};
+
+        // ================= 初始化 =================
+        function init() {
+            document.getElementById('api-url').value = apiUrl;
+            document.getElementById('api-key').value = apiKey;
+            themeSelect.value = currentTheme;
+            mainScreen.className = `screen ${currentTheme}`;
+            splitModeToggle.checked = splitMode;
+            timeAwarenessToggle.checked = timeAwareness;
+
+            if (apiModel) {
+                const option = document.createElement('option');
+                option.value = apiModel;
+                option.text = apiModel;
+                modelSelect.appendChild(option);
+                modelSelect.value = apiModel;
+            }
+
+            renderRoleSelector();
+            renderRoleList();
+            updateStatus();
+            renderCurrentView();
+        }
+
+        function renderCurrentView() {
+            if (isNovelMode) {
+                chatList.classList.add('novel-mode');
+                btnModeToggle.innerText = 'STORY';
+                btnModeToggle.style.color = '#007aff';
+                novelHeaderControls.style.display = 'block';
+                chatInput.placeholder = "输入动作或对话...";
+                
+                if (!currentStoryId && currentRoleId) {
+                    initNovelStoryForRole(currentRoleId);
+                }
+                updateStorySelector();
+                loadNovelHistory();
+            } else {
+                chatList.classList.remove('novel-mode');
+                btnModeToggle.innerText = 'CHAT';
+                btnModeToggle.style.color = '';
+                novelHeaderControls.style.display = 'none';
+                chatInput.placeholder = currentTheme === 'theme-imessage' ? "iMessage" : "输入消息...";
+                
+                loadChatHistory();
+            }
+        }
+
+        // ================= 线上模式逻辑 =================
+        function loadChatHistory() {
+            chatList.innerHTML = ''; 
+            const key = currentRoleId || 'default'; 
+            const history = chatHistories[key] || [];
+            
+            history.forEach((msg, index) => {
+                const type = msg.role === 'user' ? 'out' : 'in';
+                appendChatMessage(msg.content, type, false, index); 
+            });
+            scrollToBottom();
+        }
+
+        function saveChatMessage(role, content) {
+            const key = currentRoleId || 'default';
+            if (!chatHistories[key]) chatHistories[key] = [];
+            chatHistories[key].push({ role: role, content: content });
+            localStorage.setItem('ccd_chat_histories', JSON.stringify(chatHistories));
+        }
+
+        // ================= 线下小说模式逻辑 =================
+        function initNovelStoryForRole(roleId) {
+            const key = roleId || 'default';
+            if (!novelStories[key] || novelStories[key].length === 0) {
+                // 第一个故事默认叫第一章
+                novelStories[key] = [{ id: 'story_' + Date.now(), title: '第一章' }];
+                localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
+            }
+            if (!currentStoryId || !novelStories[key].find(s => s.id === currentStoryId)) {
+                currentStoryId = novelStories[key][0].id;
+            }
+        }
+
+        function updateStorySelector() {
+            storySelector.innerHTML = '';
+            if (!currentRoleId) return;
+            
+            const key = currentRoleId;
+            const stories = novelStories[key] || [];
+            
+            stories.forEach((story, index) => {
+                const opt = document.createElement('option');
+                opt.value = story.id;
+                // 如果是第一个故事，在显示上给个提示
+                opt.text = (index === 0) ? `${story.title} (接续线上)` : story.title;
+                storySelector.appendChild(opt);
+            });
+            storySelector.value = currentStoryId;
+        }
+
+        // 【新增】双击下拉框选项修改名称的逻辑
+        storySelector.addEventListener('dblclick', () => {
+            const selectedOption = storySelector.options[storySelector.selectedIndex];
+            if (!selectedOption) return;
+            
+            const newTitle = prompt('修改章节名称:', selectedOption.text.replace(' (接续线上)', ''));
+            
+            if (newTitle && newTitle.trim()) {
+                const storyId = selectedOption.value;
+                const stories = novelStories[currentRoleId];
+                const story = stories.find(s => s.id === storyId);
+                if (story) {
+                    story.title = newTitle.trim();
+                    localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
+                    updateStorySelector();
+                }
+            }
+        });
+
+        function loadNovelHistory() {
+            chatList.innerHTML = '';
+            if (!currentStoryId) return;
+            
+            const history = novelHistories[currentStoryId] || [];
+            history.forEach((msg, index) => {
+                appendNovelParagraph(msg.content, msg.role, false, index);
+            });
+            scrollToBottom();
+        }
+
+        function saveNovelMessage(role, content) {
+            if (!currentStoryId) return;
+            if (!novelHistories[currentStoryId]) novelHistories[currentStoryId] = [];
+            novelHistories[currentStoryId].push({ role: role, content: content });
+            localStorage.setItem('ccd_novel_histories', JSON.stringify(novelHistories));
+        }
+
+        // ================= UI 渲染 =================
+        function scrollToBottom() {
+            chatList.scrollTop = chatList.scrollHeight;
+        }
+
+        function appendChatMessage(text, type, shouldScroll = true, specificIndex = null) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message msg-${type}`;
+            msgDiv.innerText = text;
+            
+            const key = currentRoleId || 'default';
+            let currentIndex = specificIndex;
+            if (currentIndex === null) currentIndex = (chatHistories[key] || []).length - 1;
+
+            msgDiv.addEventListener('dblclick', () => {
+                if (confirm('确定要删除这条消息吗？')) {
+                    chatHistories[key].splice(currentIndex, 1);
+                    localStorage.setItem('ccd_chat_histories', JSON.stringify(chatHistories));
+                    loadChatHistory();
+                }
+            });
+
+            chatList.appendChild(msgDiv);
+            if (shouldScroll) scrollToBottom();
+        }
+
+        function appendNovelParagraph(text, role, shouldScroll = true, specificIndex = null) {
+            const para = document.createElement('div');
+            para.className = 'novel-para';
+            
+            if (role === 'user') {
+                para.classList.add('user-action');
+                if (text.includes('“') || text.includes('"')) {
+                    para.classList.add('dialogue');
+                }
+            } else {
+                para.classList.add('dialogue');
+            }
+            
+            para.innerText = text;
+            
+            let currentIndex = specificIndex;
+            if (currentIndex === null) currentIndex = (novelHistories[currentStoryId] || []).length - 1;
+
+            para.addEventListener('dblclick', () => {
+                if (confirm('确定要删除这段剧情吗？')) {
+                    novelHistories[currentStoryId].splice(currentIndex, 1);
+                    localStorage.setItem('ccd_novel_histories', JSON.stringify(novelHistories));
+                    loadNovelHistory();
+                }
+            });
+
+            chatList.appendChild(para);
+            if (shouldScroll) scrollToBottom();
+        }
+
+        function renderRoleSelector() {
+            roleSelector.innerHTML = '<option value="">无角色 (默认)</option>';
+            roles.forEach(role => {
+                const opt = document.createElement('option');
+                opt.value = role.id;
+                opt.text = role.name;
+                roleSelector.appendChild(opt);
+            });
+            roleSelector.value = currentRoleId;
+        }
+
+        function renderRoleList() {
+            roleListContainer.innerHTML = '';
+            if (roles.length === 0) {
+                roleListContainer.innerHTML = '<div style="font-size:8px; text-align:center; opacity:0.5;">暂无角色，请新建</div>';
+                return;
+            }
+            roles.forEach(role => {
+                const div = document.createElement('div');
+                div.className = 'role-item';
+                div.innerHTML = `
+                    <span class="role-name">${role.name}</span>
+                    <div class="role-actions">
+                        <span onclick="editRole('${role.id}')">✎</span>
+                        <span onclick="deleteRole('${role.id}')">×</span>
+                    </div>
+                `;
+                roleListContainer.appendChild(div);
+            });
+        }
+
+        function updateStatus() {
+            if (apiUrl && apiKey && apiModel) {
+                statusText.innerText = 'AI_READY';
+                statusDot.style.background = currentTheme === 'theme-imessage' ? '#34c759' : '#6ee76e';
+            } else {
+                statusText.innerText = currentTheme === 'theme-imessage' ? 'No Config' : 'CONFIG_REQUIRED';
+                statusDot.style.background = '#ff3b30';
+            }
+        }
+
+        // ================= 交互事件 =================
+        btnModeToggle.addEventListener('click', () => {
+            if (!currentRoleId && roles.length > 0) {
+                alert('请先在下方选择一个角色！');
+                return;
+            }
+            isNovelMode = !isNovelMode;
+            renderCurrentView();
+        });
+
+        storySelector.addEventListener('change', (e) => {
+            currentStoryId = e.target.value;
+            loadNovelHistory();
+        });
+
+        addStoryBtn.addEventListener('click', () => {
+            if (!currentRoleId) return;
+            const title = prompt('请输入新故事的名称 (例如: 第二章 - 雨夜):', '新篇章');
+            if (title) {
+                const newStory = { id: 'story_' + Date.now(), title: title };
+                if (!novelStories[currentRoleId]) novelStories[currentRoleId] = [];
+                novelStories[currentRoleId].push(newStory);
+                localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
+                
+                currentStoryId = newStory.id;
+                updateStorySelector();
+                loadNovelHistory();
+            }
+        });
+
+        roleSelector.addEventListener('change', (e) => {
+            currentRoleId = e.target.value;
+            localStorage.setItem('ccd_current_role_id', currentRoleId);
+            
+            if (isNovelMode) {
+                currentStoryId = null; 
+                renderCurrentView();
+            } else {
+                loadChatHistory();
+            }
+        });
+
+        themeSelect.addEventListener('change', (e) => {
+            mainScreen.className = `screen ${e.target.value}`;
+            updateStatus();
+        });
+
+        btnClear.addEventListener('click', () => {
+            if (isNovelMode) {
+                if (confirm('确定要清空当前【故事窗口】的所有剧情吗？')) {
+                    novelHistories[currentStoryId] = [];
+                    localStorage.setItem('ccd_novel_histories', JSON.stringify(novelHistories));
+                    loadNovelHistory();
+                }
+            } else {
+                if (confirm('确定要清空当前角色的所有【线上聊天】记录吗？')) {
+                    const key = currentRoleId || 'default';
+                    chatHistories[key] = []; 
+                    localStorage.setItem('ccd_chat_histories', JSON.stringify(chatHistories));
+                    loadChatHistory(); 
+                }
+            }
+        });
+
+        // ================= 角色管理 (CRUD) =================
+        addRoleBtn.addEventListener('click', () => {
+            editingRoleId = null;
+            roleNameInput.value = '';
+            rolePromptInput.value = '';
+            roleUserPersonaInput.value = '';
+            roleWorldInfoInput.value = '';
+            roleForm.classList.add('active');
+        });
+
+        saveRoleBtn.addEventListener('click', () => {
+            const name = roleNameInput.value.trim();
+            const prompt = rolePromptInput.value.trim();
+            const userPersona = roleUserPersonaInput.value.trim();
+            const worldInfo = roleWorldInfoInput.value.trim();
+
+            if (!name) {
+                alert('请输入角色名称');
+                return;
+            }
+
+            if (editingRoleId) {
+                const index = roles.findIndex(r => r.id === editingRoleId);
+                if (index !== -1) {
+                    roles[index] = { ...roles[index], name, prompt, userPersona, worldInfo };
+                }
+            } else {
+                const newRole = { id: 'role_' + Date.now(), name, prompt, userPersona, worldInfo };
+                roles.push(newRole);
+            }
+
+            localStorage.setItem('ccd_roles', JSON.stringify(roles));
+            renderRoleSelector();
+            renderRoleList();
+            roleForm.classList.remove('active');
+        });
+
+        window.editRole = function(id) {
+            const role = roles.find(r => r.id === id);
+            if (role) {
+                editingRoleId = id;
+                roleNameInput.value = role.name;
+                rolePromptInput.value = role.prompt || '';
+                roleUserPersonaInput.value = role.userPersona || '';
+                roleWorldInfoInput.value = role.worldInfo || '';
+                roleForm.classList.add('active');
+            }
+        };
+
+        window.deleteRole = function(id) {
+            if (confirm('确定要删除这个角色吗？其所有记录（线上+线下）都会清除。')) {
+                roles = roles.filter(r => r.id !== id);
+                localStorage.setItem('ccd_roles', JSON.stringify(roles));
+                
+                if (chatHistories[id]) {
+                    delete chatHistories[id];
+                    localStorage.setItem('ccd_chat_histories', JSON.stringify(chatHistories));
+                }
+                if (novelStories[id]) {
+                    novelStories[id].forEach(story => {
+                        if (novelHistories[story.id]) delete novelHistories[story.id];
+                    });
+                    delete novelStories[id];
+                    localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
+                    localStorage.setItem('ccd_novel_histories', JSON.stringify(novelHistories));
+                }
+
+                if (currentRoleId === id) {
+                    currentRoleId = '';
+                    localStorage.setItem('ccd_current_role_id', '');
+                    renderCurrentView();
+                }
+                renderRoleSelector();
+                renderRoleList();
+            }
+        };
+
+        // ================= 设置面板 =================
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                tabBtns.forEach(b => b.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById(btn.dataset.target).classList.add('active');
+            });
+        });
+
+        btnSettings.addEventListener('click', () => {
+            settingsPanel.classList.toggle('active');
+            if(settingsPanel.classList.contains('active')) {
+                tabBtns[0].click(); 
+                roleForm.classList.remove('active'); 
+            }
+        });
+
+        fetchModelsBtn.addEventListener('click', async () => {
+            const currentUrl = document.getElementById('api-url').value.trim();
+            const currentKey = document.getElementById('api-key').value.trim();
+
+            if (!currentUrl || !currentKey) {
+                alert('请先填写 API URL 和 API Key 后再拉取模型！');
+                return;
+            }
+
+            fetchModelsBtn.innerText = '拉取中...';
+            fetchModelsBtn.style.pointerEvents = 'none';
+            fetchModelsBtn.style.opacity = '0.7';
+
+            try {
+                let baseUrl = currentUrl;
+                if (baseUrl.endsWith('/chat/completions')) baseUrl = baseUrl.replace('/chat/completions', '');
+                if (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1);
+                
+                const response = await fetch(`${baseUrl}/models`, {
+                    method: 'GET',
+                    headers: { 'Authorization': `Bearer ${currentKey}` }
+                });
+
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const data = await response.json();
+                
+                modelSelect.innerHTML = '';
+                let models = data.data || [];
+                let chatModels = models.map(m => m.id).filter(id => !id.includes('whisper') && !id.includes('dall-e') && !id.includes('tts') && !id.includes('embedding')).sort();
+                if (chatModels.length === 0) chatModels = models.map(m => m.id).sort();
+
+                chatModels.forEach(modelId => {
+                    const option = document.createElement('option');
+                    option.value = modelId;
+                    option.text = modelId;
+                    modelSelect.appendChild(option);
+                });
+
+                if (apiModel && chatModels.includes(apiModel)) modelSelect.value = apiModel;
+                else if (chatModels.length > 0) modelSelect.value = chatModels[0]; 
+
+            } catch (error) {
+                console.error(error);
+                alert(`拉取模型失败: ${error.message}`);
+            } finally {
+                fetchModelsBtn.innerText = '拉取模型列表';
+                fetchModelsBtn.style.pointerEvents = 'auto';
+                fetchModelsBtn.style.opacity = '1';
+            }
+        });
+
+        saveSettingsBtn.addEventListener('click', () => {
+            const currentUrl = document.getElementById('api-url').value.trim();
+            const currentKey = document.getElementById('api-key').value.trim();
+            const selectedModel = modelSelect.value;
+            
+            if (!currentUrl || !currentKey) return alert('URL 和 Key 不能为空！');
+            if (!selectedModel) return alert('请先拉取并选择一个模型！');
+
+            apiUrl = currentUrl;
+            apiKey = currentKey;
+            apiModel = selectedModel;
+            currentTheme = themeSelect.value;
+            splitMode = splitModeToggle.checked;
+            timeAwareness = timeAwarenessToggle.checked;
+            
+            localStorage.setItem('ccd_api_url', apiUrl);
+            localStorage.setItem('ccd_api_key', apiKey);
+            localStorage.setItem('ccd_api_model', apiModel);
+            localStorage.setItem('ccd_theme', currentTheme); 
+            localStorage.setItem('ccd_split_mode', splitMode); 
+            localStorage.setItem('ccd_time_awareness', timeAwareness); 
+
+            mainScreen.className = `screen ${currentTheme}`;
+            updateStatus();
+            settingsPanel.classList.remove('active');
+        });
+
+        // ================= 发送消息核心逻辑 =================
+        function getCurrentTimeString() {
+            const now = new Date();
+            const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+            return `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日 ${days[now.getDay()]} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        }
+
+        const delay = ms => new Promise(res => setTimeout(res, ms));
+
+        async function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+            if (!apiUrl || !apiKey || !apiModel) {
+                alert('请先点击右下角 W/T 键配置 API 和选择模型！');
+                return;
+            }
+
+            chatInput.value = '';
+            const isNovel = isNovelMode;
+
+            let systemPromptContent = "";
+            if (timeAwareness) systemPromptContent += `【当前真实时间】\n${getCurrentTimeString()}\n\n`;
+            
+            let roleName = "AI";
+            if (currentRoleId) {
+                const activeRole = roles.find(r => r.id === currentRoleId);
+                if (activeRole) {
+                    roleName = activeRole.name;
+                    if (activeRole.worldInfo) systemPromptContent += `【世界观设定】\n${activeRole.worldInfo}\n\n`;
+                    if (activeRole.prompt) systemPromptContent += `【你的角色设定】\n${activeRole.prompt}\n\n`;
+                    if (activeRole.userPersona) systemPromptContent += `【关于我（用户）的人设】\n${activeRole.userPersona}\n\n`;
+                }
+            }
+
+            let userMessages = [];
+            let messages = [];
+
+            if (isNovel) {
+                // ======= 线下小说模式 =======
+                systemPromptContent += `【系统要求：你现在身处“线下小说模式”。请以第三人称或第一人称的小说文体进行沉浸式描写，包含你的动作、神态、心理活动，以及你说出的话（对话请用“”括起来，并加上“${roleName}：”或动作前缀）。切勿使用聊天软件的格式化回复。】`;
+                
+                if (systemPromptContent) messages.push({ role: 'system', content: systemPromptContent });
+                
+                // 获取当前故事的历史
+                let history = novelHistories[currentStoryId] || [];
+
+                // 【核心逻辑】如果这是该角色的第一章，则把线上聊天记录也加进去当背景
+                const roleStories = novelStories[currentRoleId] || [];
+                const isFirstChapter = roleStories.length > 0 && roleStories[0].id === currentStoryId;
+
+                if (isFirstChapter) {
+                    const onlineHistory = chatHistories[currentRoleId] || [];
+                    if (onlineHistory.length > 0) {
+                        messages = messages.concat(onlineHistory);
+                        // 加一条系统提示，告诉 AI 线上聊天已经过去了，现在是小说模式
+                        messages.push({ role: 'system', content: '【注意：以上是你和用户在线上的聊天记录。现在，请基于这些聊天，开启一段沉浸式的线下小说剧情。】' });
+                    }
+                }
+
+                messages = messages.concat(history);
+
+                // 显示用户输入并保存
+                saveNovelMessage('user', text);
+                appendNovelParagraph(text, 'user');
+
+                messages.push({ role: 'user', content: text });
+
+            } else {
+                // ======= 线上聊天模式 =======
+                if (splitMode) {
+                    systemPromptContent += (systemPromptContent ? "\n" : "") + 
+                    "【系统要求：请在回复时，必须使用 \"||\" 符号将你的长段落分割成多条短句发送。】";
+                }
+
+                if (systemPromptContent) messages.push({ role: 'system', content: systemPromptContent });
+
+                if (splitMode) {
+                    userMessages = text.split(/\n|\|\|/).map(t => t.trim()).filter(t => t);
+                    if(userMessages.length === 0) userMessages = [text];
+                } else {
+                    userMessages = [text];
+                }
+
+                const key = currentRoleId || 'default';
+                if (!chatHistories[key]) chatHistories[key] = [];
+
+                for (let i = 0; i < userMessages.length; i++) {
+                    saveChatMessage('user', userMessages[i]);
+                    appendChatMessage(userMessages[i], 'out', true, chatHistories[key].length - 1);
+                    if (userMessages.length > 1 && i < userMessages.length - 1) await delay(300); 
+                }
+
+                messages = messages.concat(chatHistories[key]);
+            }
+
+            statusText.innerText = 'TYPING...';
+
+            try {
+                let endpoint = apiUrl;
+                if (endpoint.endsWith('/')) endpoint = endpoint.slice(0, -1);
+                if (!endpoint.endsWith('/chat/completions')) endpoint += '/chat/completions';
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`
+                    },
+                    body: JSON.stringify({ model: apiModel, messages: messages, temperature: 0.7 })
+                });
+
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const data = await response.json();
+                let aiReply = data.choices[0].message.content;
+
+                if (isNovel) {
+                    saveNovelMessage('assistant', aiReply);
+                    appendNovelParagraph(aiReply, 'assistant');
+                } else {
+                    let aiMessages = [];
+                    if (splitMode) {
+                        aiMessages = aiReply.split('||').map(t => t.trim()).filter(t => t);
+                        if (aiMessages.length === 0) aiMessages = [aiReply];
+                    } else {
+                        aiMessages = [aiReply];
+                    }
+
+                    const key = currentRoleId || 'default';
+                    for (let i = 0; i < aiMessages.length; i++) {
+                        saveChatMessage('assistant', aiMessages[i]);
+                        appendChatMessage(aiMessages[i], 'in', true, chatHistories[key].length - 1);
+                        if (aiMessages.length > 1 && i < aiMessages.length - 1) await delay(600); 
+                    }
+                }
+
+            } catch (error) {
+                console.error(error);
+                if (isNovel) {
+                    appendNovelParagraph(`[Error] 请求失败: ${error.message}`, 'assistant');
+                } else {
+                    appendChatMessage(`[Error] 请求失败: ${error.message}`, 'in');
+                }
+            } finally {
+                updateStatus();
+            }
+        }
+
+        btnSend.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        // 启动
+        init();
+    </script>
+</body>
+</html>
