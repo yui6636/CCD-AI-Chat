@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CCD Camera - Immersive AI Chat & Novel (Linked Chapter 1)</title>
+<!-- 名字改成了小夜机 -->
+<title>小夜机 - 沉浸式 AI 聊天</title>
 <style>
     * {
         box-sizing: border-box;
@@ -165,7 +166,6 @@
         transition: background 0.3s;
     }
 
-    /* 通用消息列表区 */
     .chat-list {
         flex: 1;
         padding: 8px;
@@ -182,7 +182,6 @@
         display: none;
     }
 
-    /* 线上模式气泡样式 */
     .message {
         max-width: 80%;
         padding: 6px 10px;
@@ -245,7 +244,6 @@
         z-index: -1;
     }
 
-    /* ================= 小说/线下模式专属样式 ================= */
     .chat-list.novel-mode {
         gap: 12px;
         padding: 12px 10px;
@@ -279,7 +277,6 @@
         font-style: italic;
     }
 
-    /* 小说窗口顶部选择器 */
     .novel-story-selector {
         background: transparent;
         border: none;
@@ -304,7 +301,6 @@
         margin-left: 4px;
     }
 
-    /* 底部输入区 */
     .chat-input-area {
         height: 28px;
         background: var(--input-bg);
@@ -368,7 +364,6 @@
         min-width: 0; 
     }
 
-    /* ================= 设置面板 ================= */
     .settings-panel {
         position: absolute;
         top: 0; left: 0; right: 0; bottom: 0;
@@ -450,6 +445,11 @@
     .input-group textarea {
         resize: none;
         height: 40px;
+    }
+    
+    .input-group textarea.memory-box {
+        height: 80px;
+        border-color: var(--panel-btn-bg);
     }
 
     .input-group select {
@@ -611,7 +611,6 @@
         opacity: 0.8;
     }
 
-    /* ================= 物理按键 ================= */
     .hinge-right {
         position: absolute;
         right: -8px;
@@ -779,9 +778,9 @@
                     
                     <div class="chat-header">
                         <div style="display:flex; align-items:center;">
-                            <span id="status-text">AI_READY</span>
+                            <!-- 状态栏加上小夜机前缀 -->
+                            <span id="status-text">小夜机_READY</span>
                             <div id="novel-header-controls" style="display:none; margin-left: 6px;">
-                                <!-- 增加 title 提示双击修改 -->
                                 <select id="story-selector" class="novel-story-selector" title="双击下拉菜单中的选项可修改章节名"></select>
                                 <button id="add-story-btn" class="add-story-btn" title="新建故事">+</button>
                             </div>
@@ -840,11 +839,23 @@
                                 </label>
                             </div>
                             <div class="switch-group">
-                                <label>真实时间感知 (Time Awareness)</label>
+                                <label>真实时间感知</label>
                                 <label class="switch">
                                     <input type="checkbox" id="time-awareness-toggle">
                                     <span class="slider"></span>
                                 </label>
+                            </div>
+                            
+                            <div class="switch-group" style="margin-top: 10px;">
+                                <label>启用长期记忆 (自动总结)</label>
+                                <label class="switch">
+                                    <input type="checkbox" id="long-memory-toggle">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="input-group">
+                                <label style="color: var(--panel-btn-bg);">长期记忆存档 (可手动编辑)</label>
+                                <textarea id="long-memory-input" class="memory-box" placeholder="当前角色暂无长期记忆..."></textarea>
                             </div>
                         </div>
 
@@ -926,6 +937,9 @@
         const splitModeToggle = document.getElementById('split-mode-toggle');
         const timeAwarenessToggle = document.getElementById('time-awareness-toggle');
         
+        const longMemoryToggle = document.getElementById('long-memory-toggle');
+        const longMemoryInput = document.getElementById('long-memory-input');
+
         const roleSelector = document.getElementById('current-role-selector');
         const roleListContainer = document.getElementById('role-list');
         const addRoleBtn = document.getElementById('add-role-btn');
@@ -949,6 +963,7 @@
         let currentTheme = localStorage.getItem('ccd_theme') || 'theme-retro';
         let splitMode = localStorage.getItem('ccd_split_mode') === 'true';
         let timeAwareness = localStorage.getItem('ccd_time_awareness') === 'true';
+        let longMemoryEnabled = localStorage.getItem('ccd_long_memory_enabled') === 'true';
         
         let roles = JSON.parse(localStorage.getItem('ccd_roles')) || [];
         let currentRoleId = localStorage.getItem('ccd_current_role_id') || '';
@@ -956,6 +971,9 @@
 
         let isNovelMode = false;
         let currentStoryId = null;
+        
+        let chatCounter = 0;
+        let novelCounter = 0;
 
         let chatHistories = JSON.parse(localStorage.getItem('ccd_chat_histories')) || {};
         let novelStories = JSON.parse(localStorage.getItem('ccd_novel_stories')) || {};
@@ -969,6 +987,7 @@
             mainScreen.className = `screen ${currentTheme}`;
             splitModeToggle.checked = splitMode;
             timeAwarenessToggle.checked = timeAwareness;
+            longMemoryToggle.checked = longMemoryEnabled;
 
             if (apiModel) {
                 const option = document.createElement('option');
@@ -982,9 +1001,26 @@
             renderRoleList();
             updateStatus();
             renderCurrentView();
+            
+            longMemoryInput.addEventListener('input', (e) => {
+                if (!currentRoleId) return;
+                const role = roles.find(r => r.id === currentRoleId);
+                if (role) {
+                    role.longTermMemory = e.target.value;
+                    localStorage.setItem('ccd_roles', JSON.stringify(roles));
+                }
+            });
         }
 
         function renderCurrentView() {
+            if (currentRoleId) {
+                const role = roles.find(r => r.id === currentRoleId);
+                longMemoryInput.value = role?.longTermMemory || '';
+            } else {
+                longMemoryInput.value = '';
+                longMemoryInput.placeholder = "请先选择一个角色";
+            }
+
             if (isNovelMode) {
                 chatList.classList.add('novel-mode');
                 btnModeToggle.innerText = 'STORY';
@@ -1008,6 +1044,56 @@
             }
         }
 
+        // ================= 长期记忆核心逻辑 =================
+        async function summarizeMemory() {
+            if (!currentRoleId || !longMemoryEnabled) return;
+            const role = roles.find(r => r.id === currentRoleId);
+            if (!role) return;
+
+            const key = currentRoleId;
+            let recentHistory = [];
+            
+            if (isNovelMode) {
+                recentHistory = (novelHistories[currentStoryId] || []).slice(-6);
+            } else {
+                recentHistory = (chatHistories[key] || []).slice(-6);
+            }
+
+            if (recentHistory.length < 4) return; 
+
+            statusText.innerText = '小夜机总结中...';
+            
+            const prompt = `你是一个AI记忆总结助手。请阅读以下对话记录，提取出最重要的设定、发生过的事件、以及你和用户之间的承诺或关系变化。用简练的第三人称语言总结（不超过150字）。\n\n【历史记忆】\n${role.longTermMemory || '无'}\n\n【最新对话】\n${recentHistory.map(m => `${m.role}: ${m.content}`).join('\n')}\n\n请输出合并后的最新记忆：`;
+
+            try {
+                let endpoint = apiUrl;
+                if (endpoint.endsWith('/')) endpoint = endpoint.slice(0, -1);
+                if (!endpoint.endsWith('/chat/completions')) endpoint += '/chat/completions';
+
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+                    body: JSON.stringify({
+                        model: apiModel,
+                        messages: [{ role: 'user', content: prompt }],
+                        temperature: 0.3
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const newMemory = data.choices[0].message.content.trim();
+                    role.longTermMemory = newMemory;
+                    localStorage.setItem('ccd_roles', JSON.stringify(roles));
+                    longMemoryInput.value = newMemory;
+                }
+            } catch (e) {
+                console.error("总结记忆失败", e);
+            } finally {
+                updateStatus();
+            }
+        }
+
         // ================= 线上模式逻辑 =================
         function loadChatHistory() {
             chatList.innerHTML = ''; 
@@ -1019,6 +1105,7 @@
                 appendChatMessage(msg.content, type, false, index); 
             });
             scrollToBottom();
+            chatCounter = 0; 
         }
 
         function saveChatMessage(role, content) {
@@ -1032,7 +1119,6 @@
         function initNovelStoryForRole(roleId) {
             const key = roleId || 'default';
             if (!novelStories[key] || novelStories[key].length === 0) {
-                // 第一个故事默认叫第一章
                 novelStories[key] = [{ id: 'story_' + Date.now(), title: '第一章' }];
                 localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
             }
@@ -1051,24 +1137,20 @@
             stories.forEach((story, index) => {
                 const opt = document.createElement('option');
                 opt.value = story.id;
-                // 如果是第一个故事，在显示上给个提示
                 opt.text = (index === 0) ? `${story.title} (接续线上)` : story.title;
                 storySelector.appendChild(opt);
             });
             storySelector.value = currentStoryId;
         }
 
-        // 【新增】双击下拉框选项修改名称的逻辑
         storySelector.addEventListener('dblclick', () => {
             const selectedOption = storySelector.options[storySelector.selectedIndex];
             if (!selectedOption) return;
             
             const newTitle = prompt('修改章节名称:', selectedOption.text.replace(' (接续线上)', ''));
-            
             if (newTitle && newTitle.trim()) {
                 const storyId = selectedOption.value;
-                const stories = novelStories[currentRoleId];
-                const story = stories.find(s => s.id === storyId);
+                const story = novelStories[currentRoleId].find(s => s.id === storyId);
                 if (story) {
                     story.title = newTitle.trim();
                     localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
@@ -1086,6 +1168,7 @@
                 appendNovelParagraph(msg.content, msg.role, false, index);
             });
             scrollToBottom();
+            novelCounter = 0;
         }
 
         function saveNovelMessage(role, content) {
@@ -1127,9 +1210,7 @@
             
             if (role === 'user') {
                 para.classList.add('user-action');
-                if (text.includes('“') || text.includes('"')) {
-                    para.classList.add('dialogue');
-                }
+                if (text.includes('“') || text.includes('"')) para.classList.add('dialogue');
             } else {
                 para.classList.add('dialogue');
             }
@@ -1184,20 +1265,17 @@
 
         function updateStatus() {
             if (apiUrl && apiKey && apiModel) {
-                statusText.innerText = 'AI_READY';
+                statusText.innerText = '小夜机_READY';
                 statusDot.style.background = currentTheme === 'theme-imessage' ? '#34c759' : '#6ee76e';
             } else {
-                statusText.innerText = currentTheme === 'theme-imessage' ? 'No Config' : 'CONFIG_REQUIRED';
+                statusText.innerText = currentTheme === 'theme-imessage' ? '小夜机未连接' : '小夜机_NO_CONFIG';
                 statusDot.style.background = '#ff3b30';
             }
         }
 
         // ================= 交互事件 =================
         btnModeToggle.addEventListener('click', () => {
-            if (!currentRoleId && roles.length > 0) {
-                alert('请先在下方选择一个角色！');
-                return;
-            }
+            if (!currentRoleId && roles.length > 0) return alert('请先在下方选择一个角色！');
             isNovelMode = !isNovelMode;
             renderCurrentView();
         });
@@ -1209,7 +1287,7 @@
 
         addStoryBtn.addEventListener('click', () => {
             if (!currentRoleId) return;
-            const title = prompt('请输入新故事的名称 (例如: 第二章 - 雨夜):', '新篇章');
+            const title = prompt('请输入新故事的名称:', '新篇章');
             if (title) {
                 const newStory = { id: 'story_' + Date.now(), title: title };
                 if (!novelStories[currentRoleId]) novelStories[currentRoleId] = [];
@@ -1232,6 +1310,8 @@
             } else {
                 loadChatHistory();
             }
+            const role = roles.find(r => r.id === currentRoleId);
+            longMemoryInput.value = role?.longTermMemory || '';
         });
 
         themeSelect.addEventListener('change', (e) => {
@@ -1272,10 +1352,7 @@
             const userPersona = roleUserPersonaInput.value.trim();
             const worldInfo = roleWorldInfoInput.value.trim();
 
-            if (!name) {
-                alert('请输入角色名称');
-                return;
-            }
+            if (!name) return alert('请输入角色名称');
 
             if (editingRoleId) {
                 const index = roles.findIndex(r => r.id === editingRoleId);
@@ -1283,7 +1360,7 @@
                     roles[index] = { ...roles[index], name, prompt, userPersona, worldInfo };
                 }
             } else {
-                const newRole = { id: 'role_' + Date.now(), name, prompt, userPersona, worldInfo };
+                const newRole = { id: 'role_' + Date.now(), name, prompt, userPersona, worldInfo, longTermMemory: '' };
                 roles.push(newRole);
             }
 
@@ -1306,18 +1383,13 @@
         };
 
         window.deleteRole = function(id) {
-            if (confirm('确定要删除这个角色吗？其所有记录（线上+线下）都会清除。')) {
+            if (confirm('确定要删除这个角色吗？其所有记录都会清除。')) {
                 roles = roles.filter(r => r.id !== id);
                 localStorage.setItem('ccd_roles', JSON.stringify(roles));
                 
-                if (chatHistories[id]) {
-                    delete chatHistories[id];
-                    localStorage.setItem('ccd_chat_histories', JSON.stringify(chatHistories));
-                }
+                if (chatHistories[id]) { delete chatHistories[id]; localStorage.setItem('ccd_chat_histories', JSON.stringify(chatHistories)); }
                 if (novelStories[id]) {
-                    novelStories[id].forEach(story => {
-                        if (novelHistories[story.id]) delete novelHistories[story.id];
-                    });
+                    novelStories[id].forEach(story => { if (novelHistories[story.id]) delete novelHistories[story.id]; });
                     delete novelStories[id];
                     localStorage.setItem('ccd_novel_stories', JSON.stringify(novelStories));
                     localStorage.setItem('ccd_novel_histories', JSON.stringify(novelHistories));
@@ -1357,10 +1429,7 @@
             const currentUrl = document.getElementById('api-url').value.trim();
             const currentKey = document.getElementById('api-key').value.trim();
 
-            if (!currentUrl || !currentKey) {
-                alert('请先填写 API URL 和 API Key 后再拉取模型！');
-                return;
-            }
+            if (!currentUrl || !currentKey) return alert('请先填写 API URL 和 API Key 后再拉取模型！');
 
             fetchModelsBtn.innerText = '拉取中...';
             fetchModelsBtn.style.pointerEvents = 'none';
@@ -1418,6 +1487,7 @@
             currentTheme = themeSelect.value;
             splitMode = splitModeToggle.checked;
             timeAwareness = timeAwarenessToggle.checked;
+            longMemoryEnabled = longMemoryToggle.checked;
             
             localStorage.setItem('ccd_api_url', apiUrl);
             localStorage.setItem('ccd_api_key', apiKey);
@@ -1425,6 +1495,7 @@
             localStorage.setItem('ccd_theme', currentTheme); 
             localStorage.setItem('ccd_split_mode', splitMode); 
             localStorage.setItem('ccd_time_awareness', timeAwareness); 
+            localStorage.setItem('ccd_long_memory_enabled', longMemoryEnabled); 
 
             mainScreen.className = `screen ${currentTheme}`;
             updateStatus();
@@ -1443,10 +1514,7 @@
         async function sendMessage() {
             const text = chatInput.value.trim();
             if (!text) return;
-            if (!apiUrl || !apiKey || !apiModel) {
-                alert('请先点击右下角 W/T 键配置 API 和选择模型！');
-                return;
-            }
+            if (!apiUrl || !apiKey || !apiModel) return alert('请先点击右下角 W/T 键配置 API！');
 
             chatInput.value = '';
             const isNovel = isNovelMode;
@@ -1459,6 +1527,9 @@
                 const activeRole = roles.find(r => r.id === currentRoleId);
                 if (activeRole) {
                     roleName = activeRole.name;
+                    if (longMemoryEnabled && activeRole.longTermMemory) {
+                        systemPromptContent += `【核心长期记忆（请务必牢记）】\n${activeRole.longTermMemory}\n\n`;
+                    }
                     if (activeRole.worldInfo) systemPromptContent += `【世界观设定】\n${activeRole.worldInfo}\n\n`;
                     if (activeRole.prompt) systemPromptContent += `【你的角色设定】\n${activeRole.prompt}\n\n`;
                     if (activeRole.userPersona) systemPromptContent += `【关于我（用户）的人设】\n${activeRole.userPersona}\n\n`;
@@ -1469,15 +1540,10 @@
             let messages = [];
 
             if (isNovel) {
-                // ======= 线下小说模式 =======
                 systemPromptContent += `【系统要求：你现在身处“线下小说模式”。请以第三人称或第一人称的小说文体进行沉浸式描写，包含你的动作、神态、心理活动，以及你说出的话（对话请用“”括起来，并加上“${roleName}：”或动作前缀）。切勿使用聊天软件的格式化回复。】`;
-                
                 if (systemPromptContent) messages.push({ role: 'system', content: systemPromptContent });
                 
-                // 获取当前故事的历史
                 let history = novelHistories[currentStoryId] || [];
-
-                // 【核心逻辑】如果这是该角色的第一章，则把线上聊天记录也加进去当背景
                 const roleStories = novelStories[currentRoleId] || [];
                 const isFirstChapter = roleStories.length > 0 && roleStories[0].id === currentStoryId;
 
@@ -1485,26 +1551,18 @@
                     const onlineHistory = chatHistories[currentRoleId] || [];
                     if (onlineHistory.length > 0) {
                         messages = messages.concat(onlineHistory);
-                        // 加一条系统提示，告诉 AI 线上聊天已经过去了，现在是小说模式
                         messages.push({ role: 'system', content: '【注意：以上是你和用户在线上的聊天记录。现在，请基于这些聊天，开启一段沉浸式的线下小说剧情。】' });
                     }
                 }
 
                 messages = messages.concat(history);
-
-                // 显示用户输入并保存
                 saveNovelMessage('user', text);
                 appendNovelParagraph(text, 'user');
-
                 messages.push({ role: 'user', content: text });
-
             } else {
-                // ======= 线上聊天模式 =======
                 if (splitMode) {
-                    systemPromptContent += (systemPromptContent ? "\n" : "") + 
-                    "【系统要求：请在回复时，必须使用 \"||\" 符号将你的长段落分割成多条短句发送。】";
+                    systemPromptContent += (systemPromptContent ? "\n" : "") + "【系统要求：请在回复时，必须使用 \"||\" 符号将你的长段落分割成多条短句发送。】";
                 }
-
                 if (systemPromptContent) messages.push({ role: 'system', content: systemPromptContent });
 
                 if (splitMode) {
@@ -1522,11 +1580,10 @@
                     appendChatMessage(userMessages[i], 'out', true, chatHistories[key].length - 1);
                     if (userMessages.length > 1 && i < userMessages.length - 1) await delay(300); 
                 }
-
                 messages = messages.concat(chatHistories[key]);
             }
 
-            statusText.innerText = 'TYPING...';
+            statusText.innerText = '小夜机_输入中...';
 
             try {
                 let endpoint = apiUrl;
@@ -1535,10 +1592,7 @@
 
                 const response = await fetch(endpoint, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`
-                    },
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
                     body: JSON.stringify({ model: apiModel, messages: messages, temperature: 0.7 })
                 });
 
@@ -1566,13 +1620,26 @@
                     }
                 }
 
+                if (longMemoryEnabled && currentRoleId) {
+                    if (isNovel) {
+                        novelCounter++;
+                        if (novelCounter >= 3) {
+                            novelCounter = 0;
+                            summarizeMemory();
+                        }
+                    } else {
+                        chatCounter++;
+                        if (chatCounter >= 6) {
+                            chatCounter = 0;
+                            summarizeMemory();
+                        }
+                    }
+                }
+
             } catch (error) {
                 console.error(error);
-                if (isNovel) {
-                    appendNovelParagraph(`[Error] 请求失败: ${error.message}`, 'assistant');
-                } else {
-                    appendChatMessage(`[Error] 请求失败: ${error.message}`, 'in');
-                }
+                if (isNovel) appendNovelParagraph(`[Error] 请求失败: ${error.message}`, 'assistant');
+                else appendChatMessage(`[Error] 请求失败: ${error.message}`, 'in');
             } finally {
                 updateStatus();
             }
